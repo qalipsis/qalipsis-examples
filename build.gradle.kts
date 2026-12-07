@@ -20,7 +20,7 @@ import org.gradle.api.tasks.testing.logging.TestLogEvent.SKIPPED
 import org.gradle.api.tasks.testing.logging.TestLogEvent.STANDARD_ERROR
 
 plugins {
-    id("io.qalipsis.bootstrap") version "0.1.6"
+    id("io.qalipsis.bootstrap") version "0.1.7"
 
     id("nebula.maven-publish") version "18.4.0"
     id("com.github.jk1.dependency-license-report") version "1.17"
