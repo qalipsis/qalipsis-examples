@@ -313,5 +313,15 @@ In the documentation of Qalipsis, you will discover how to push those events to 
 
 ## Declarative version in YAML
 
-This example has no YAML version: its HTTP requests are executed by the Apache HTTP plugin (`httpApache()`), whose steps are not available in the declarative scenarios. See the [README of the repository](../README.md#declarative-scenarios-in-yaml)
-for the examples having one.
+[scenarios/quickstart-http.yaml](scenarios/quickstart-http.yaml) is the same scenario written in YAML, named
+`quickstart-http-yaml`: same steps, load profile and verifications, without code to compile.
+
+Start the HTTP server, then execute it with the Gradle task `runQuickstartHttpYaml`:
+
+```shell
+./gradlew :quickstart-http:runQuickstartHttpYaml
+```
+
+The task passes the file to QALIPSIS with the option `--scenario-file` (or `-f`), and ignores the scenarios compiled in
+the project with `--scenario-file-only`. The scenario reads the URL of the server from the configuration property
+`http.url` (`http://localhost:18080` by default), which you can change with `-c http.url=https://my-server`.

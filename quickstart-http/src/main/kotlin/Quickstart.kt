@@ -22,18 +22,17 @@ import io.kotest.matchers.comparables.shouldBeLessThanOrEqualTo
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContainOnlyOnce
+import io.netty.handler.codec.http.HttpHeaderValues
+import io.netty.handler.codec.http.HttpMethod
+import io.netty.handler.codec.http.HttpResponseStatus
 import io.qalipsis.api.annotations.Scenario
 import io.qalipsis.api.executionprofile.stages
 import io.qalipsis.api.scenario.scenario
-import io.qalipsis.api.steps.map
 import io.qalipsis.api.steps.verify
-import io.qalipsis.plugins.http.ConnectionStrategyType
-import io.qalipsis.plugins.http.configuration.defaults
-import io.qalipsis.plugins.http.http
-import io.qalipsis.plugins.http.httpApache
-import io.qalipsis.plugins.http.request.HttpMethod
+import io.qalipsis.plugins.netty.http.spec.http
+import io.qalipsis.plugins.netty.http.spec.httpWith
+import io.qalipsis.plugins.netty.netty
 import java.time.Duration
-import org.apache.hc.core5.http.ContentType
 
 @Suppress("DuplicatedCode")
 class Quickstart {
@@ -46,31 +45,20 @@ class Quickstart {
                 stages {
                     stage(100.0, 20_000, 30_000)
                 }
-
-                httpApache().defaults {
-                    connect {
-                        connectionStrategy {
-                            shared = true
-                            strategyType = ConnectionStrategyType.WARMUP
-                        }
-                        url(url = "https://localhost:18443")
-                        tls {
-                            disableCertificateVerification = true
-                        }
-                    }
-                }
             }
         }
             .start()
-            .httpApache()
+            .netty()
             .http {
                 name = "quickstart-http-post"
-                report {
-                    reportErrors = true
+                connect {
+                    url("http://localhost:18080")
                 }
                 request { _, _ ->
-                    simple(HttpMethod.POST, "/echo")
-                        .body("Hello World!", ContentType.TEXT_PLAIN)
+                    simple(HttpMethod.POST, "/echo").body("Hello World!", HttpHeaderValues.TEXT_PLAIN)
+                }
+                report {
+                    reportErrors = true
                 }
             }
             .verify { result ->
@@ -78,7 +66,7 @@ class Quickstart {
                     result.asClue {
                         it.response shouldNotBe null
                         it.response!!.asClue { response ->
-                            response.code shouldBe 200
+                            response.status shouldBe HttpResponseStatus.OK
                             response.body shouldContainOnlyOnce "Hello World!"
                             response.body shouldContainOnlyOnce "POST"
                         }
@@ -91,23 +79,22 @@ class Quickstart {
             }.configure {
                 name = "verify-post"
             }
-            .map { 1 }
-            .httpApache()
-            .http {
+            // Reuses the connection opened by the step quickstart-http-post, and closes it afterwards.
+            .netty()
+            .httpWith("quickstart-http-post") {
                 name = "quickstart-http-patch"
+                request { _, _ ->
+                    simple(HttpMethod.PATCH, "/echo").body("Hello World!", HttpHeaderValues.TEXT_PLAIN)
+                }
                 report {
                     reportErrors = true
-                }
-                request { _, _ ->
-                    simple(HttpMethod.PATCH, "/echo")
-                        .body("Hello World!", ContentType.TEXT_PLAIN)
                 }
             }.verify { result ->
                 assertSoftly {
                     result.asClue {
                         it.response shouldNotBe null
                         it.response!!.asClue { response ->
-                            response.code shouldBe 200
+                            response.status shouldBe HttpResponseStatus.OK
                             response.body shouldContainOnlyOnce "Hello World!"
                             response.body shouldContainOnlyOnce "PATCH"
                         }

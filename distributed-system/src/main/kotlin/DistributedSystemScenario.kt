@@ -17,6 +17,7 @@
 package io.qalipsis.example.distributedsystem
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import io.netty.handler.codec.http.HttpMethod
 import io.kotest.assertions.asClue
 import io.kotest.matchers.equality.shouldBeEqualToComparingFields
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -32,21 +33,20 @@ import io.qalipsis.api.steps.innerJoin
 import io.qalipsis.api.steps.map
 import io.qalipsis.api.steps.returns
 import io.qalipsis.api.steps.verify
-import io.qalipsis.plugins.http.ConnectionStrategyType
-import io.qalipsis.plugins.http.configuration.defaults
-import io.qalipsis.plugins.http.http
-import io.qalipsis.plugins.http.httpApache
-import io.qalipsis.plugins.http.request.HttpMethod
 import io.qalipsis.plugins.kafka.configuration.defaults
 import io.qalipsis.plugins.kafka.consumer.consume
 import io.qalipsis.plugins.kafka.kafka
 import io.qalipsis.plugins.kafka.serdes.jsonSerde
+import io.qalipsis.plugins.netty.configuration.defaults
+import io.qalipsis.plugins.netty.http.spec.HttpVersion
+import io.qalipsis.plugins.netty.http.spec.http
+import io.qalipsis.plugins.netty.netty
+import io.qalipsis.plugins.netty.socket.ConnectionStrategyType
 import io.qalipsis.plugins.sql.configuration.defaults
 import io.qalipsis.plugins.sql.dialect.Protocol
 import io.qalipsis.plugins.sql.poll.poll
 import io.qalipsis.plugins.sql.sql
 import java.time.Duration
-import org.apache.hc.core5.http.HttpVersion
 import org.apache.kafka.clients.consumer.OffsetResetStrategy
 import org.apache.kafka.common.serialization.Serdes
 
@@ -84,16 +84,15 @@ class DistributedSystemScenario(
                     stage(40.0, 20_000, 30_000)
                     stage(60.0, 20_000, 30_000)
                 }
-                httpApache().defaults {
-                    connect {
+                netty().defaults {
+                    httpConnection {
                         url(serverUrl)
                         version = HttpVersion.HTTP_2_0
                         tls { disableCertificateVerification = true }
-                        connectionStrategy {
-                            if (poolSize > 0) {
-                                shared = true
-                                strategyType = ConnectionStrategyType.POOL
-                            } else {
+                        if (poolSize > 0) {
+                            pool { size = poolSize }
+                        } else {
+                            connectionStrategy {
                                 shared = true
                                 strategyType = ConnectionStrategyType.WARMUP
                             }
@@ -124,7 +123,7 @@ class DistributedSystemScenario(
                     batteryLevelPercentage = (Math.random() * 100).toInt()
                 )
             }
-            .httpApache().http {
+            .netty().http {
                 name = "http-data-push"
                 request { ctx, deviceState ->
                     simple(HttpMethod.POST, "/data")
@@ -141,7 +140,7 @@ class DistributedSystemScenario(
                 percentile(95.0).isLessThan(Duration.ofMillis(130))
             }
             .verify { result ->
-                result.response?.code shouldBe 202
+                result.response?.statusCode shouldBe 202
             }
             .configure {
                 name = "Verify data push"

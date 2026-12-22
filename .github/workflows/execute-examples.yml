@@ -51,9 +51,6 @@ jobs:
   quickstart-http:
     uses: ./.github/workflows/example-quickstart-http.yml
 
-  r2dbc-jasync:
-    uses: ./.github/workflows/example-r2dbc-jasync.yml
-
   rabbitmq:
     uses: ./.github/workflows/example-rabbitmq.yml
 

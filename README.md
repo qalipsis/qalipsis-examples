@@ -191,6 +191,7 @@ java -jar my-qalipsis.jar --autostart --scenario-file kafka/scenarios/kafka-prod
 | [mongodb](mongodb) | `mongodb-save-and-poll.yaml`, `mongodb-save-and-search.yaml` |
 | [netty-mqtt](netty-mqtt) | `mqtt-produce-and-consume.yaml` |
 | [netty-tcp](netty-tcp) | `tcp-echo.yaml` |
+| [quickstart-http](quickstart-http) | `quickstart-http.yaml` |
 | [rabbitmq](rabbitmq) | `rabbitmq-produce-and-consume.yaml` |
 | [redis](redis) | `redis-produce-and-consume.yaml`, `redis-save-and-poll.yaml` |
 | [sql](sql) | `sql-save-and-poll.yaml`, `sql-save-and-search.yaml` |
@@ -199,9 +200,7 @@ java -jar my-qalipsis.jar --autostart --scenario-file kafka/scenarios/kafka-prod
 
 | Example | Reason |
 |---|---|
-| [quickstart-http](quickstart-http) | Its steps come from the Apache HTTP plugin (`httpApache()`), which does not support the declarative scenarios. |
-| [distributed-system](distributed-system) | Its HTTP requests use the Apache HTTP plugin as well. |
-| [r2dbc-jasync](r2dbc-jasync) | The R2DBC jasync plugin does not support the declarative scenarios. |
+| [distributed-system](distributed-system) | Not written yet. |
 
 ## Official website
 

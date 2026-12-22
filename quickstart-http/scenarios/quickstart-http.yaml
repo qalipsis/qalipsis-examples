@@ -1,0 +1,36 @@
+# Declarative version of Quickstart.kt: each minion sends a POST request to an echo HTTP server, then a PATCH request
+# over the same connection, verifying the responses and their times.
+qalipsis: 1
+scenario:
+  name: quickstart-http-yaml
+  minionsCount: 500
+  profile:
+    stages:
+      stages:
+        - { minionsPercentage: 100, rampUp: 20s, total: 30s }
+  configuration:
+    http.url: { default: "http://localhost:18080", description: URL of the echo HTTP server }
+load:
+  # The connection is kept open for the step httpWith, which closes it.
+  - netty.http:
+      name: quickstart-http-post
+      connect: { url: "{{ config('http.url') }}" }
+      request: { method: POST, uri: /echo, body: Hello World!, headers: { Content-Type: text/plain } }
+      report: { reportErrors: true }
+  - verify:
+      name: verify-post
+      that:
+        - "input.response.statusCode == 200"
+        - "input.response.body.contains('Hello World!') && input.response.body.contains('POST')"
+        - "input.meters.timeToFirstByte <= duration('1s') && input.meters.timeToLastByte <= duration('2s')"
+  - netty.httpWith:
+      name: quickstart-http-patch
+      step: quickstart-http-post
+      request: { method: PATCH, uri: /echo, body: Hello World!, headers: { Content-Type: text/plain } }
+      report: { reportErrors: true }
+  - verify:
+      name: verify-patch
+      that:
+        - "input.response.statusCode == 200"
+        - "input.response.body.contains('Hello World!') && input.response.body.contains('PATCH')"
+        - "input.meters.timeToFirstByte <= duration('1s') && input.meters.timeToLastByte <= duration('2s')"

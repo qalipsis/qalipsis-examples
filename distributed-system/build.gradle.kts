@@ -27,7 +27,7 @@ description = "Demo how to test a distributed system"
 qalipsis {
     plugins {
         apacheKafka()
-        http()
+        netty()
         sql()
         timescaleDb()
         elasticsearch()

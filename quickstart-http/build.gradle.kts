@@ -27,7 +27,7 @@ description = "Qalipsis Demo - Testing a HTTP server"
 
 qalipsis {
     plugins {
-        http()
+        netty()
         jackson()
     }
 }
@@ -59,8 +59,14 @@ tasks {
         )
     }
 
+    // Declarative version of the scenario, loaded from its YAML file instead of the compiled classes.
+    create("runQuickstartHttpYaml", RunQalipsis::class.java) {
+        scenarios("quickstart-http-yaml")
+        args("--scenario-file", "scenarios/quickstart-http.yaml", "--scenario-file-only")
+    }
+
     named("check") {
-        dependsOn("runQuickstartHttpForCheck")
+        dependsOn("runQuickstartHttpForCheck", "runQuickstartHttpYaml")
     }
 }
 

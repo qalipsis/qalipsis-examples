@@ -39,7 +39,6 @@ include(
     "distributed-system",
     "cassandra",
     "elasticsearch",
-    "r2dbc-jasync",
     "mongodb",
     "influxdb",
     "kafka",

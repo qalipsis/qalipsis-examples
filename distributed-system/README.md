@@ -49,5 +49,5 @@ the API at http://localhost:8400/api.
 
 ## Declarative version in YAML
 
-This example has no YAML version: its HTTP requests are executed by the Apache HTTP plugin (`httpApache()`), whose steps are not available in the declarative scenarios. See the [README of the repository](../README.md#declarative-scenarios-in-yaml)
+This example has no YAML version yet. See the [README of the repository](../README.md#declarative-scenarios-in-yaml)
 for the examples having one.
