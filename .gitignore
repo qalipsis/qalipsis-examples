@@ -48,3 +48,7 @@ sonatype.properties
 .DS_Store
 .gradle/
 .kotlin/
+
+# Data of the test environments
+rabbitmq/volume/data/
+rabbitmq/volume/logs/

@@ -18,9 +18,28 @@ services:
       retries: 20
       start_period: 10s
 
+  # Declares the exchange and the queue battery_state, which the declarative scenario cannot create by itself.
+  topology:
+    container_name: rabbitmq_topology
+    image: rabbitmq:3-management-alpine
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    entrypoint: [ "sh", "-c" ]
+    command:
+      - |
+        set -e
+        admin="rabbitmqadmin --host=rabbitmq --username=qalipsis --password=qalipsis"
+        until $$admin list vhosts >/dev/null 2>&1; do sleep 1; done
+        $$admin declare exchange name=battery_state type=direct durable=true
+        $$admin declare queue name=battery_state durable=true
+        $$admin declare binding source=battery_state destination=battery_state routing_key=battery_state
+
   healthy_checker:
     container_name: rabbitmq_healthiness_checker
     image: busybox
     depends_on:
       rabbitmq:
         condition: service_healthy
+      topology:
+        condition: service_completed_successfully

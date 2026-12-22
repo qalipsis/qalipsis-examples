@@ -18,3 +18,35 @@ make the scenario failed._
    see the save and poll scenario in action.
 3. Execute the Gradle task `runCampaignForSaveAndSearch` with the command `gradle :mongodb:runCampaignForSaveAndSearch`
    to see the save and search scenario in action.
+
+## Declarative version in YAML
+
+[scenarios/mongodb-save-and-poll.yaml](scenarios/mongodb-save-and-poll.yaml) and
+[scenarios/mongodb-save-and-search.yaml](scenarios/mongodb-save-and-search.yaml) are the same scenarios written in
+YAML, named `mongodb-save-and-poll-yaml` and `mongodb-save-and-search-yaml`: same steps, load profile and
+verifications, without code to compile.
+
+Execute them with the Gradle tasks `runCampaignForSaveAndPollYaml` and `runCampaignForSaveAndSearchYaml`, which start
+and stop the test environment:
+
+```shell
+./gradlew :mongodb:runCampaignForSaveAndPollYaml
+./gradlew :mongodb:runCampaignForSaveAndSearchYaml
+```
+
+The tasks pass the file to QALIPSIS with the option `--scenario-file` (or `-f`), and ignore the scenarios compiled in
+the project with `--scenario-file-only`. You can do the same with any executable of QALIPSIS containing the plugins
+for MongoDB and Jackson:
+
+```shell
+java -jar my-qalipsis.jar --autostart --scenario-file scenarios/mongodb-save-and-poll.yaml --scenario-file-only
+```
+
+The scenarios read the connection to MongoDB from the configuration properties `mongodb.url`
+(`mongodb://localhost:27017` by default), `mongodb.username` (`admin`) and `mongodb.database` (`iot`), which you can
+change with `-c mongodb.url=mongodb://my-mongodb:27017`.
+
+The password of the user is the secret `mongodb.password`, never written in the scenario: provide it with the
+environment variable `QALIPSIS_SECRETS_MONGODB_PASSWORD` or the configuration property
+`qalipsis.secrets.mongodb.password`. The Gradle tasks set it to the password of the test environment, unless the
+environment variable is already set.

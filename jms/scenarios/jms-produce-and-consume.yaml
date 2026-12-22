@@ -1,0 +1,44 @@
+# Declarative version of JmsProduceAndConsume.kt: each minion sends a battery state from the CSV file to a JMS queue,
+# then waits for the same battery state to be consumed from the queue and verifies its battery level.
+qalipsis: 1
+scenario:
+  name: jms-produce-and-consume-yaml
+  minionsCount: 20
+  profile: immediate
+  configuration:
+    jms.url: { default: "tcp://localhost:61616", description: URL of the ActiveMQ broker }
+  defaults:
+    jms:
+      connection:
+        provider: activemq
+        url: "{{ config('jms.url') }}"
+load:
+  # Each row of the CSV file goes to a single minion.
+  - jackson.csvToMap:
+      classpath: battery-levels.csv
+      header:
+        columns:
+          - deviceId
+          - timestamp
+          - { name: batteryLevel, type: integer }
+      singleton: { type: UNICAST }
+  - map: input.value
+  # The battery state is sent as JSON in a BytesMessage.
+  - jms.produce:
+      records:
+        - queue: battery_state
+          type: BYTES
+          value: "{{ input }}"
+  - map: input.input
+  # Correlates each sent battery state with the consumed one having the same device ID.
+  - innerJoin:
+      using: record.value.deviceId
+      on:
+        steps:
+          - jms.consume:
+              queues: [ battery_state ]
+              deserialize: json
+          - map: input.record.value
+      having: record.value.deviceId
+  - filterNotNull:
+  - verify: input.second.batteryLevel == input.first.batteryLevel

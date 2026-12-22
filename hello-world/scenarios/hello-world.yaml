@@ -1,0 +1,24 @@
+# Declarative version of HelloWorldScenario.kt: each minion logs several times
+# "HELLO WORLD! I'M THE MINION X and finished after ... ms".
+qalipsis: 1
+scenario:
+  name: hello-world-yaml
+  minionsCount: 50
+  profile:
+    more: { periodMs: 200, minionsCountProLaunchAtStart: 10, multiplier: 1.1, maxMinionsCountProLaunch: 10000 }
+load:
+  - returns:
+      name: entry
+      expression: "'Hello World! I\\'m the minion ' + context.minionId"
+  - shelve:
+      values: { started-at: "{{ nowMillis() }}" }
+  - map:
+      name: map-1
+      expression: uppercase(input)
+  - pace: { constant: 100ms }
+  - unshelve: started-at
+  - onEach:
+      name: log
+      log: "{{ input.first }} and finished after {{ nowMillis() - input.second }} ms"
+      level: DEBUG
+      iterate: { times: 2 }

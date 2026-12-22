@@ -1,0 +1,58 @@
+# Declarative version of SqlSaveAndPoll.kt: each minion receives a battery state from the CSV file, saves it into
+# PostgreSQL, then waits for the same battery state to be polled from the table and compares the battery levels.
+qalipsis: 1
+scenario:
+  name: sql-save-and-poll-yaml
+  minionsCount: 20
+  profile: immediate
+  configuration:
+    sql.postgresql.host: { default: localhost, description: Host of PostgreSQL }
+    sql.postgresql.port: { type: integer, default: 15432, description: Port of PostgreSQL }
+    sql.postgresql.database: { default: postgres, description: Database of PostgreSQL containing the table battery_state }
+    sql.postgresql.username: { default: postgres, description: User to connect to PostgreSQL }
+    sql.postgresql.password: { secret: true }
+  defaults:
+    sql:
+      protocol: POSTGRESQL
+      connection:
+        host: "{{ config('sql.postgresql.host') }}"
+        port: "{{ config('sql.postgresql.port') }}"
+        database: "{{ config('sql.postgresql.database') }}"
+        username: "{{ config('sql.postgresql.username') }}"
+        password: "{{ secret('sql.postgresql.password') }}"
+load:
+  # Each row of the CSV file goes to a single minion.
+  - jackson.csvToMap:
+      classpath: battery-levels.csv
+      header:
+        columns:
+          - device_id
+          - timestamp
+          - { name: battery_level, type: integer }
+      singleton: { type: UNICAST }
+  - map: input.value
+  # The device ID is also the primary key, the timestamp is saved in seconds since the epoch.
+  - sql.save:
+      table: battery_state
+      columns: [ id, device_id, timestamp, battery_level ]
+      records:
+        - values:
+            - "{{ input.device_id }}"
+            - "{{ input.device_id }}"
+            - "{{ toMillis(toInstant(input.timestamp)) / 1000 }}"
+            - "{{ input.battery_level }}"
+      monitoring: { events: false, meters: true }
+  - map: input.input
+  # Correlates each saved battery state with the polled one having the same device ID.
+  - innerJoin:
+      using: record.value.device_id
+      on:
+        steps:
+          - sql.poll:
+              query: select * from battery_state order by "timestamp"
+              pollDelay: 1s
+              flatten: true
+          - map: input.value
+      having: record.value.device_id
+  - filterNotNull:
+  - verify: input.first.battery_level == input.second.battery_level

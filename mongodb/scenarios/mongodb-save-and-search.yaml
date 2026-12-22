@@ -1,0 +1,56 @@
+# Declarative version of MongoDbSaveAndSearch.kt: each minion saves a battery state from the CSV file into MongoDB,
+# then searches it and compares it to the saved one.
+qalipsis: 1
+scenario:
+  name: mongodb-save-and-search-yaml
+  minionsCount: 20
+  profile: immediate
+  configuration:
+    mongodb.url: { default: "mongodb://localhost:27017", description: Connection string of MongoDB }
+    mongodb.username: { default: admin, description: User of MongoDB }
+    mongodb.password: { secret: true }
+    mongodb.database: { default: iot, description: Database of the battery states }
+  defaults:
+    mongodb:
+      connect:
+        connectionString: "{{ config('mongodb.url') }}"
+        username: "{{ config('mongodb.username') }}"
+        password: "{{ secret('mongodb.password') }}"
+load:
+  # Each row of the CSV file goes to a single minion.
+  - jackson.csvToMap:
+      classpath: battery-levels.csv
+      header:
+        columns:
+          - deviceId
+          - timestamp
+          - { name: batteryLevel, type: integer }
+      singleton: { type: UNICAST }
+  - map: input.value
+  # The timestamp is saved in seconds, as the Kotlin scenario does.
+  - mongodb.save:
+      database: "{{ config('mongodb.database') }}"
+      collection: batteryState
+      records:
+        - document:
+            deviceId: "{{ input.deviceId }}"
+            timestamp: "{{ toMillis(toInstant(input.timestamp)) / 1000 }}"
+            batteryLevel: "{{ input.batteryLevel }}"
+  - map: input.input
+  - mongodb.search:
+      name: search
+      database: "{{ config('mongodb.database') }}"
+      collection: batteryState
+      query:
+        deviceId: "{{ input.deviceId }}"
+        timestamp: "{{ toMillis(toInstant(input.timestamp)) / 1000 }}"
+  - map: >-
+      {
+        'first': input.input,
+        'second': {
+          'deviceId': input.documents[0].deviceId,
+          'timestamp': toInstant(toLong(input.documents[0].timestamp) * 1000),
+          'batteryLevel': input.documents[0].batteryLevel
+        }
+      }
+  - verify: input.first.batteryLevel == input.second.batteryLevel

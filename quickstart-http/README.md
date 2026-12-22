@@ -310,3 +310,8 @@ You can then exactly read:
 This quickstart ends here, and of course, log files are not the best to work with a massive amount of events, whether they are failures or not.
 
 In the documentation of Qalipsis, you will discover how to push those events to databases, so that you can query and report them in a fancier way.
+
+## Declarative version in YAML
+
+This example has no YAML version: its HTTP requests are executed by the Apache HTTP plugin (`httpApache()`), whose steps are not available in the declarative scenarios. See the [README of the repository](../README.md#declarative-scenarios-in-yaml)
+for the examples having one.

@@ -42,6 +42,12 @@ tasks {
         scenarios("tcp-echo")
     }
 
+    // Declarative version of the scenario, loaded from its YAML file instead of the compiled classes.
+    create("runCampaignForTcpEchoYaml", RunQalipsis::class.java) {
+        scenarios("tcp-echo-yaml")
+        args("--scenario-file", "scenarios/tcp-echo.yaml", "--scenario-file-only")
+    }
+
     withType<RunQalipsis> {
         configuration(
             "report.export.console.enabled" to "true",
@@ -51,7 +57,7 @@ tasks {
     }
 
     named("check") {
-        dependsOn("runCampaignForTcpEcho")
+        dependsOn("runCampaignForTcpEcho", "runCampaignForTcpEchoYaml")
     }
 }
 

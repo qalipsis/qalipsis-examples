@@ -44,7 +44,19 @@ tasks {
         scenarios("jakarta-produce-and-consume-from-topic")
     }
 
+    // Declarative versions of the scenarios, loaded from their YAML files instead of the compiled classes.
+    create("runCampaignForProduceAndConsumeFromQueueYaml", RunQalipsis::class.java) {
+        scenarios("jakarta-produce-and-consume-from-queue-yaml")
+        args("--scenario-file", "scenarios/jakarta-produce-and-consume-from-queue.yaml", "--scenario-file-only")
+    }
+    create("runCampaignForProduceAndConsumeFromTopicYaml", RunQalipsis::class.java) {
+        scenarios("jakarta-produce-and-consume-from-topic-yaml")
+        args("--scenario-file", "scenarios/jakarta-produce-and-consume-from-topic.yaml", "--scenario-file-only")
+    }
+
     withType<RunQalipsis> {
+        // Password of the broker of the test environment, see docker-compose.yml.
+        environment("QALIPSIS_SECRETS_JAKARTA_PASSWORD", System.getenv("QALIPSIS_SECRETS_JAKARTA_PASSWORD") ?: "qalipsis_password")
         configuration(
             "report.export.console.enabled" to "true",
             "report.export.junit.enabled" to "true",
@@ -53,7 +65,12 @@ tasks {
     }
 
     named("check") {
-        dependsOn("runCampaignForProduceAndConsumeFromQueue", "runCampaignForProduceAndConsumeFromTopic")
+        dependsOn(
+            "runCampaignForProduceAndConsumeFromQueue",
+            "runCampaignForProduceAndConsumeFromTopic",
+            "runCampaignForProduceAndConsumeFromQueueYaml",
+            "runCampaignForProduceAndConsumeFromTopicYaml"
+        )
     }
 }
 

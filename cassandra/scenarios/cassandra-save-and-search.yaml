@@ -1,0 +1,44 @@
+# Declarative version of CassandraSaveAndSearch.kt: each minion saves a battery state from the CSV file into Cassandra,
+# then searches it by its key and verifies its battery level.
+qalipsis: 1
+scenario:
+  name: cassandra-save-and-search-yaml
+  minionsCount: 20
+  profile: immediate
+  configuration:
+    cassandra.servers: { default: localhost:9042, description: Address of the Cassandra server }
+    cassandra.keyspace: { default: iot, description: Keyspace containing the table batteryState }
+    cassandra.datacenter: { default: datacenter1, description: Name of the local datacenter of Cassandra }
+  defaults:
+    cassandra:
+      connect:
+        servers: [ "{{ config('cassandra.servers') }}" ]
+        keyspace: "{{ config('cassandra.keyspace') }}"
+        datacenterName: "{{ config('cassandra.datacenter') }}"
+load:
+  # Each row of the CSV file goes to a single minion.
+  - jackson.csvToMap:
+      classpath: battery-levels.csv
+      header:
+        columns:
+          - deviceId
+          - timestamp
+          - { name: batteryLevel, type: integer }
+      singleton: { type: UNICAST }
+  - map: input.value
+  - cassandra.save:
+      name: save
+      table: batteryState
+      columns: [ company, deviceid, timestamp, batterylevel ]
+      records:
+        - values: [ "ACME Inc.", "{{ input.deviceId }}", "{{ toInstant(input.timestamp) }}", "{{ input.batteryLevel }}" ]
+  # The input of the search is the output of the save, whose own input is the saved battery state.
+  - cassandra.search:
+      name: search
+      query: SELECT * FROM batteryState WHERE company = ? AND deviceid = ? AND timestamp = ?
+      parameters: [ "ACME Inc.", "{{ input.input.deviceId }}", "{{ toInstant(input.input.timestamp) }}" ]
+  - map: >-
+      { 'first': input.input.input,
+        'second': { 'deviceId': input.records[0].value.deviceid, 'timestamp': input.records[0].value.timestamp,
+                    'batteryLevel': input.records[0].value.batterylevel } }
+  - verify: input.second.batteryLevel == input.first.batteryLevel

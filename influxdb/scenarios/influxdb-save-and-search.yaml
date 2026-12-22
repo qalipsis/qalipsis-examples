@@ -1,0 +1,60 @@
+# Declarative version of InfluxdbSaveAndSearch.kt: each minion saves a battery state from the CSV file into InfluxDB,
+# then searches it with a Flux query and compares it to the saved one.
+qalipsis: 1
+scenario:
+  name: influxdb-save-and-search-yaml
+  minionsCount: 20
+  profile: immediate
+  configuration:
+    influxdb.url: { default: http://localhost:18087, description: URL of InfluxDB }
+    influxdb.bucket: { default: iot, description: Bucket of the battery states }
+    influxdb.org: { default: qalipsis, description: Organization of the bucket }
+    influxdb.user: { default: qalipsis_user, description: User of InfluxDB }
+    influxdb.password: { secret: true }
+  defaults:
+    influxdb:
+      connect:
+        url: "{{ config('influxdb.url') }}"
+        bucket: "{{ config('influxdb.bucket') }}"
+        org: "{{ config('influxdb.org') }}"
+        user: "{{ config('influxdb.user') }}"
+        password: "{{ secret('influxdb.password') }}"
+load:
+  # Each row of the CSV file goes to a single minion.
+  - jackson.csvToMap:
+      classpath: battery-levels.csv
+      header:
+        columns:
+          - deviceId
+          - timestamp
+          - { name: batteryLevel, type: integer }
+      singleton: { type: UNICAST }
+  - map: input.value
+  # The point is saved into the bucket and organization of the connection.
+  - influxdb.save:
+      records:
+        - measurement: searchable_battery_state
+          fields: { battery_level: "{{ input.batteryLevel }}" }
+          tags:
+            device_id: "{{ input.deviceId }}"
+            timestamp: "{{ toString(toMillis(toInstant(input.timestamp)) / 1000) }}"
+  - map: input.input
+  - influxdb.search:
+      query: >-
+        from(bucket: "{{ config('influxdb.bucket') }}")
+          |> range(start: -15m)
+          |> filter(fn: (r) => r._measurement == "searchable_battery_state"
+            and r.device_id == "{{ input.deviceId }}"
+            and r.timestamp == "{{ toMillis(toInstant(input.timestamp)) / 1000 }}")
+  - map: >-
+      {
+        'first': input.input,
+        'second': map(input.results, r, {
+          'deviceId': r.values['device_id'],
+          'timestamp': toInstant(toLong(r.values['timestamp']) * 1000),
+          'batteryLevel': toInt(r.value)
+        })
+      }
+  - verify:
+      - size(input.second) == 1
+      - input.first.batteryLevel == input.second[0].batteryLevel

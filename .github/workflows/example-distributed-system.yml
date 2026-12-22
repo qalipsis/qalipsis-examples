@@ -1,5 +1,7 @@
 name: Example - Distributed system
 
+# Runs when the example or the Gradle configuration shared by all the examples changes.
+
 on:
   workflow_dispatch:
   workflow_call:
@@ -10,6 +12,14 @@ on:
       - 'distributed-system/**'
       - 'demo-microservice/**'
       - '.github/workflows/example-distributed-system.yml'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'project.version'
+      - 'gradlew'
+      - 'gradle/**'
+      - 'build-config/**'
+      - '.github/workflows/run-example.yml'
   pull_request:
     branches:
       - main
@@ -17,6 +27,14 @@ on:
       - 'distributed-system/**'
       - 'demo-microservice/**'
       - '.github/workflows/example-distributed-system.yml'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'project.version'
+      - 'gradlew'
+      - 'gradle/**'
+      - 'build-config/**'
+      - '.github/workflows/run-example.yml'
 
 jobs:
   example:

@@ -1,0 +1,46 @@
+# Declarative version of RedisSaveAndPoll.kt: each minion receives a battery state from the CSV file, adds it as JSON to
+# a Redis set, then waits for the same battery state to be polled from the set and compares the battery levels.
+qalipsis: 1
+scenario:
+  name: redis-save-and-poll-yaml
+  minionsCount: 20
+  profile: immediate
+  configuration:
+    redis.node: { default: localhost:6379, description: Address of the Redis node }
+    redis.database: { type: integer, default: 0, description: Index of the Redis database }
+  defaults:
+    redisLettuce:
+      connection:
+        nodes: [ "{{ config('redis.node') }}" ]
+        database: "{{ config('redis.database') }}"
+        redisConnectionType: SINGLE
+load:
+  # Each row of the CSV file goes to a single minion.
+  - jackson.csvToMap:
+      classpath: battery-levels.csv
+      header:
+        columns:
+          - device_id
+          - timestamp
+          - { name: battery_level, type: integer }
+      singleton: { type: UNICAST }
+  - map: input.value
+  - redisLettuce.save:
+      records:
+        - type: SADD
+          key: battery_state_save_and_poll
+          value: "{{ toJson(input) }}"
+  - map: input.input
+  # Correlates each saved battery state with the polled one having the same device ID.
+  - innerJoin:
+      using: record.value.device_id
+      on:
+        steps:
+          - redisLettuce.pollSscan:
+              keyOrPattern: battery_state_save_and_poll
+              pollDelay: 1s
+              flatten: true
+          - map: fromJson(input.value)
+      having: record.value.device_id
+  - filterNotNull:
+  - verify: input.first.battery_level == input.second.battery_level

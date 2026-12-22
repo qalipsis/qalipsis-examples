@@ -1,0 +1,49 @@
+# Declarative version of JakartaProduceAndConsumeFromTopic.kt: each minion sends a battery state from the CSV file to a Jakarta EE
+# Messaging topic, then waits for the same battery state to be consumed from the topic and verifies its battery level.
+qalipsis: 1
+scenario:
+  name: jakarta-produce-and-consume-from-topic-yaml
+  minionsCount: 20
+  profile: immediate
+  configuration:
+    jakarta.url: { default: "tcp://localhost:61616", description: URL of the ActiveMQ Artemis broker }
+    jakarta.username: { default: qalipsis_user, description: User to connect to the broker }
+    jakarta.password: { secret: true }
+  defaults:
+    jakarta:
+      connection:
+        provider: artemis
+        url: "{{ config('jakarta.url') }}"
+        username: "{{ config('jakarta.username') }}"
+        password: "{{ secret('jakarta.password') }}"
+load:
+  # Each row of the CSV file goes to a single minion.
+  - jackson.csvToMap:
+      classpath: battery-levels.csv
+      header:
+        columns:
+          - deviceId
+          - timestamp
+          - { name: batteryLevel, type: integer }
+      singleton: { type: UNICAST }
+  - map: input.value
+  # The battery state is sent as JSON in a BytesMessage.
+  - jakarta.produce:
+      session: { transacted: false, acknowledgeMode: AUTO_ACKNOWLEDGE }
+      records:
+        - topic: battery_state
+          type: BYTES
+          value: "{{ input }}"
+  - map: input.input
+  # Correlates each sent battery state with the consumed one having the same device ID.
+  - innerJoin:
+      using: record.value.deviceId
+      on:
+        steps:
+          - jakarta.consume:
+              topics: [ battery_state ]
+              deserialize: json
+          - map: input.record.value
+      having: record.value.deviceId
+  - filterNotNull:
+  - verify: input.second.batteryLevel == input.first.batteryLevel

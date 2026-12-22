@@ -1,0 +1,51 @@
+# Declarative version of CassandraSaveAndPoll.kt: each minion saves a battery state from the CSV file into Cassandra,
+# then waits for the same battery state to be polled from the table and verifies its battery level.
+qalipsis: 1
+scenario:
+  name: cassandra-save-and-poll-yaml
+  minionsCount: 20
+  profile: immediate
+  configuration:
+    cassandra.servers: { default: localhost:9042, description: Address of the Cassandra server }
+    cassandra.keyspace: { default: iot, description: Keyspace containing the table batteryState }
+    cassandra.datacenter: { default: datacenter1, description: Name of the local datacenter of Cassandra }
+  defaults:
+    cassandra:
+      connect:
+        servers: [ "{{ config('cassandra.servers') }}" ]
+        keyspace: "{{ config('cassandra.keyspace') }}"
+        datacenterName: "{{ config('cassandra.datacenter') }}"
+load:
+  # Each row of the CSV file goes to a single minion.
+  - jackson.csvToMap:
+      classpath: battery-levels.csv
+      header:
+        columns:
+          - deviceId
+          - timestamp
+          - { name: batteryLevel, type: integer }
+      singleton: { type: UNICAST }
+  - map: input.value
+  - cassandra.save:
+      table: batteryState
+      columns: [ company, deviceid, timestamp, batterylevel ]
+      records:
+        - values: [ "ACME Inc.", "{{ input.deviceId }}", "{{ toInstant(input.timestamp) }}", "{{ input.batteryLevel }}" ]
+  - map: input.input
+  # Correlates each saved battery state with the polled one having the same device ID.
+  - innerJoin:
+      using: record.value.deviceId
+      on:
+        steps:
+          - cassandra.poll:
+              query: SELECT deviceid, timestamp, batterylevel FROM batteryState WHERE company = ? ORDER BY timestamp
+              parameters: [ "ACME Inc." ]
+              tieBreaker: { name: timestamp, type: timestamp }
+              pollDelay: 1s
+              flatten: true
+          - map: "{ 'deviceId': input.value.deviceid, 'timestamp': input.value.timestamp, 'batteryLevel': input.value.batterylevel }"
+      having: record.value.deviceId
+      timeout: 5s
+      report: { reportErrors: true }
+  - filterNotNull:
+  - verify: input.second.batteryLevel == input.first.batteryLevel

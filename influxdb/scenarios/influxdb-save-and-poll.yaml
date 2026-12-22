@@ -1,0 +1,62 @@
+# Declarative version of InfluxdbSaveAndPoll.kt: each minion saves a battery state from the CSV file into InfluxDB,
+# then waits for the same battery state to be polled from InfluxDB.
+qalipsis: 1
+scenario:
+  name: influxdb-save-and-poll-yaml
+  minionsCount: 20
+  profile: immediate
+  configuration:
+    influxdb.url: { default: http://localhost:18086, description: URL of InfluxDB }
+    influxdb.bucket: { default: iot, description: Bucket of the battery states }
+    influxdb.org: { default: qalipsis, description: Organization of the bucket }
+    influxdb.user: { default: qalipsis_user, description: User of InfluxDB }
+    influxdb.password: { secret: true }
+  defaults:
+    influxdb:
+      connect:
+        url: "{{ config('influxdb.url') }}"
+        bucket: "{{ config('influxdb.bucket') }}"
+        org: "{{ config('influxdb.org') }}"
+        user: "{{ config('influxdb.user') }}"
+        password: "{{ secret('influxdb.password') }}"
+load:
+  # Each row of the CSV file goes to a single minion.
+  - jackson.csvToMap:
+      classpath: battery-levels.csv
+      header:
+        columns:
+          - deviceId
+          - timestamp
+          - { name: batteryLevel, type: integer }
+      singleton: { type: UNICAST }
+  - map: input.value
+  # The point is saved into the bucket and organization of the connection.
+  - influxdb.save:
+      records:
+        - measurement: pollable_battery_state
+          fields: { battery_level: "{{ input.batteryLevel }}" }
+          tags:
+            device_id: "{{ input.deviceId }}"
+            timestamp: "{{ toString(toMillis(toInstant(input.timestamp)) / 1000) }}"
+  - map: input.input
+  # Correlates each saved battery state with the polled one having the same device ID.
+  - innerJoin:
+      using: record.value.deviceId
+      on:
+        steps:
+          - influxdb.poll:
+              query: >-
+                from(bucket: "{{ config('influxdb.bucket') }}")
+                  |> range(start: -15m)
+                  |> filter(fn: (r) => r._measurement == "pollable_battery_state")
+              pollDelay: 1s
+              flatten: true
+          - map: >-
+              {
+                'deviceId': input.values['device_id'],
+                'timestamp': toInstant(toLong(input.values['timestamp']) * 1000),
+                'batteryLevel': toInt(input.value)
+              }
+      having: record.value.deviceId
+  - filterNotNull:
+  - verify: input.first.batteryLevel == input.second.batteryLevel

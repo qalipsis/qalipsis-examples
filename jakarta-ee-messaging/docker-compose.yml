@@ -11,7 +11,9 @@ services:
       ARTEMIS_USER: "qalipsis_user"
       ARTEMIS_PASSWORD: "qalipsis_password"
     volumes:
-      - ./docker-config/broker.xml:/var/lib/artemis-instance/etc/broker.xml:ro
+      # The image copies etc-override into the broker instance it creates: a file mounted into etc would create the
+      # instance folder beforehand, and the image would then skip the creation of the instance.
+      - ./docker-config/broker.xml:/var/lib/artemis-instance/etc-override/broker.xml:ro
     healthcheck:
       test: curl localhost:8161
       interval: 5s

@@ -153,6 +153,56 @@ You need:
 `demo-microservice`, the system under test of `distributed-system`, is a build of its own (Micronaut 5, Gradle 9):
 see its README.
 
+## Declarative scenarios in YAML
+
+Since QALIPSIS 0.19, a scenario can also be written in YAML or JSON, without code to compile: see
+[Declarative scenarios](https://qalipsis.io/docs/user-documentation/latest/develop-scenarios/declarative-scenarios.html). Most examples
+contain, in their folder `scenarios`, a YAML version of each of their Kotlin scenarios, doing the same thing (same
+steps, load profile, configuration and verifications). Its name is the one of the Kotlin scenario followed by `-yaml`.
+
+The YAML scenarios read the addresses of the test environment from configuration properties, with the values of the
+`docker-compose.yml` of the example as defaults, and the passwords from secrets: see the README of each example.
+
+Each one has a Gradle task named after the one of the Kotlin scenario, with the suffix `Yaml`, and `check` runs both:
+
+```shell
+./gradlew :kafka:runCampaignForProduceAndConsumeYaml # run the YAML version of one scenario, with its test environment
+./gradlew :kafka:check                               # run the Kotlin and YAML versions
+```
+
+The tasks pass the file to QALIPSIS with the option `--scenario-file` (or `-f`), and ignore the scenarios compiled in
+the project with `--scenario-file-only`. The same options load a YAML scenario in any executable of QALIPSIS
+containing the plugins it uses:
+
+```shell
+java -jar my-qalipsis.jar --autostart --scenario-file kafka/scenarios/kafka-produce-and-consume.yaml --scenario-file-only
+```
+
+| Example | YAML scenarios |
+|---|---|
+| [cassandra](cassandra) | `cassandra-save-and-poll.yaml`, `cassandra-save-and-search.yaml` |
+| [elasticsearch](elasticsearch) | `elasticsearch-save-and-poll.yaml`, `elasticsearch-save-and-search.yaml` |
+| [graphite](graphite) | `graphite-save-and-poll.yaml` |
+| [hello-world](hello-world) | `hello-world.yaml` |
+| [influxdb](influxdb) | `influxdb-save-and-poll.yaml`, `influxdb-save-and-search.yaml` |
+| [jakarta-ee-messaging](jakarta-ee-messaging) | `jakarta-produce-and-consume-from-queue.yaml`, `jakarta-produce-and-consume-from-topic.yaml` |
+| [jms](jms) | `jms-produce-and-consume.yaml` |
+| [kafka](kafka) | `kafka-produce-and-consume.yaml` |
+| [mongodb](mongodb) | `mongodb-save-and-poll.yaml`, `mongodb-save-and-search.yaml` |
+| [netty-mqtt](netty-mqtt) | `mqtt-produce-and-consume.yaml` |
+| [netty-tcp](netty-tcp) | `tcp-echo.yaml` |
+| [rabbitmq](rabbitmq) | `rabbitmq-produce-and-consume.yaml` |
+| [redis](redis) | `redis-produce-and-consume.yaml`, `redis-save-and-poll.yaml` |
+| [sql](sql) | `sql-save-and-poll.yaml`, `sql-save-and-search.yaml` |
+
+### Examples without YAML version
+
+| Example | Reason |
+|---|---|
+| [quickstart-http](quickstart-http) | Its steps come from the Apache HTTP plugin (`httpApache()`), which does not support the declarative scenarios. |
+| [distributed-system](distributed-system) | Its HTTP requests use the Apache HTTP plugin as well. |
+| [r2dbc-jasync](r2dbc-jasync) | The R2DBC jasync plugin does not support the declarative scenarios. |
+
 ## Official website
 
 You can learn more about QALIPSIS under https://qalipsis.io.

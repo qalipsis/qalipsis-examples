@@ -45,6 +45,21 @@ tasks {
         scenarios("mongodb-save-and-search")
     }
 
+    // Declarative versions of the scenarios, loaded from their YAML files instead of the compiled classes.
+    create("runCampaignForSaveAndPollYaml", RunQalipsis::class.java) {
+        scenarios("mongodb-save-and-poll-yaml")
+        args("--scenario-file", "scenarios/mongodb-save-and-poll.yaml", "--scenario-file-only")
+        // Password of the user of the test environment, see docker-compose.yml.
+        environment("QALIPSIS_SECRETS_MONGODB_PASSWORD", System.getenv("QALIPSIS_SECRETS_MONGODB_PASSWORD") ?: "password")
+    }
+
+    create("runCampaignForSaveAndSearchYaml", RunQalipsis::class.java) {
+        scenarios("mongodb-save-and-search-yaml")
+        args("--scenario-file", "scenarios/mongodb-save-and-search.yaml", "--scenario-file-only")
+        // Password of the user of the test environment, see docker-compose.yml.
+        environment("QALIPSIS_SECRETS_MONGODB_PASSWORD", System.getenv("QALIPSIS_SECRETS_MONGODB_PASSWORD") ?: "password")
+    }
+
     withType<RunQalipsis> {
         configuration(
             "report.export.console.enabled" to "true",
@@ -54,7 +69,12 @@ tasks {
     }
 
     named("check") {
-        dependsOn("runCampaignForSaveAndPoll", "runCampaignForSaveAndSearch")
+        dependsOn(
+            "runCampaignForSaveAndPoll",
+            "runCampaignForSaveAndSearch",
+            "runCampaignForSaveAndPollYaml",
+            "runCampaignForSaveAndSearchYaml"
+        )
     }
 }
 

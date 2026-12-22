@@ -1,0 +1,48 @@
+# Declarative version of KafkaProduceAndConsume.kt: each minion receives a battery state from the CSV file, produces it
+# to Kafka, then waits for the same battery state to be consumed from Kafka.
+qalipsis: 1
+scenario:
+  name: kafka-produce-and-consume-yaml
+  minionsCount: 20
+  profile: immediate
+  configuration:
+    kafka.bootstrap: { default: localhost:19092, description: Bootstrap servers of Kafka }
+  defaults:
+    kafka:
+      bootstrap: "{{ config('kafka.bootstrap') }}"
+load:
+  # Each row of the CSV file goes to a single minion.
+  - jackson.csvToMap:
+      classpath: battery-levels.csv
+      header:
+        columns:
+          - deviceId
+          - timestamp
+          - { name: batteryLevel, type: integer }
+      singleton: { type: UNICAST }
+  - map: input.value
+  - kafka.produce:
+      clientName: producer
+      keySerializer: string
+      valueSerializer: json
+      records:
+        - topic: battery_state
+          key: "{{ input.deviceId }}"
+          value: "{{ input }}"
+  - map: input.input
+  # Correlates each produced battery state with the consumed one having the same device ID.
+  - innerJoin:
+      using: record.value.deviceId
+      on:
+        steps:
+          - kafka.consume:
+              topics: [ battery_state ]
+              groupId: kafka-example
+              offsetReset: EARLIEST
+              pollTimeout: 1s
+              keyDeserializer: string
+              valueDeserializer: json
+              flatten: true
+          - map: input.record.value
+          - filterNotNull:
+      having: record.value.deviceId

@@ -1,0 +1,53 @@
+# Declarative version of RabbitmqProduceAndConsume.kt: each minion receives a battery state from the CSV file, publishes
+# it as JSON to RabbitMQ, then waits for the same battery state to be consumed from the queue and compares the battery
+# levels.
+# Unlike the Kotlin scenario, the file cannot declare the exchange and the queue battery_state: they have to exist in
+# the broker before the campaign starts, as in the test environment of docker-compose.yml.
+qalipsis: 1
+scenario:
+  name: rabbitmq-produce-and-consume-yaml
+  minionsCount: 10
+  profile: immediate
+  configuration:
+    rabbitmq.host: { default: localhost, description: Host of RabbitMQ }
+    rabbitmq.port: { type: integer, default: 5672, description: AMQP port of RabbitMQ }
+    rabbitmq.username: { default: qalipsis, description: User to connect to RabbitMQ }
+    rabbitmq.password: { secret: true }
+  defaults:
+    rabbitmq:
+      connection:
+        host: "{{ config('rabbitmq.host') }}"
+        port: "{{ config('rabbitmq.port') }}"
+        username: "{{ config('rabbitmq.username') }}"
+        password: "{{ secret('rabbitmq.password') }}"
+load:
+  # Each row of the CSV file goes to a single minion.
+  - jackson.csvToMap:
+      classpath: battery-levels.csv
+      header:
+        columns:
+          - deviceId
+          - timestamp
+          - { name: batteryLevel, type: integer }
+      singleton: { type: UNICAST }
+  - map: input.value
+  - rabbitmq.produce:
+      records:
+        - exchange: battery_state
+          routingKey: battery_state
+          value: "{{ input }}"
+  - map: input.input
+  # Correlates each published battery state with the consumed one having the same device ID.
+  - innerJoin:
+      using: record.value.deviceId
+      on:
+        steps:
+          - rabbitmq.consume:
+              name: consume
+              queue: battery_state
+              deserialize: json
+          - map: input.value
+          - filterNotNull:
+      having: record.value.deviceId
+  - filterNotNull:
+  - verify: input.first.batteryLevel == input.second.batteryLevel

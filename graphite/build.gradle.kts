@@ -40,6 +40,11 @@ tasks {
         scenarios("graphite-save-and-poll")
     }
 
+    create("runCampaignForSaveAndPollYaml", RunQalipsis::class.java) {
+        scenarios("graphite-save-and-poll-yaml")
+        args("--scenario-file", "scenarios/graphite-save-and-poll.yaml", "--scenario-file-only")
+    }
+
     withType<RunQalipsis> {
         configuration(
             "report.export.console.enabled" to "true",
@@ -49,7 +54,7 @@ tasks {
     }
 
     named("check") {
-        dependsOn("runCampaignForSaveAndPoll")
+        dependsOn("runCampaignForSaveAndPoll", "runCampaignForSaveAndPollYaml")
     }
 }
 

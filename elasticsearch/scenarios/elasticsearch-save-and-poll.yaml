@@ -1,0 +1,51 @@
+# Declarative version of ElasticsearchSaveAndPoll.kt: each minion saves a battery state from the CSV file into
+# Elasticsearch, then waits for the same battery state to be polled from the index and verifies its battery level.
+qalipsis: 1
+scenario:
+  name: elasticsearch-save-and-poll-yaml
+  minionsCount: 10
+  profile: immediate
+  configuration:
+    elasticsearch.url: { default: "http://localhost:9200", description: URL of Elasticsearch }
+  defaults:
+    elasticsearch:
+      client: { hosts: [ "{{ config('elasticsearch.url') }}" ] }
+load:
+  # Each row of the CSV file goes to a single minion.
+  - jackson.csvToMap:
+      classpath: battery-levels.csv
+      header:
+        columns:
+          - deviceId
+          - timestamp
+          - { name: batteryLevel, type: integer }
+      singleton: { type: UNICAST }
+  - map: input.value
+  # The timestamp is saved in seconds since the epoch, as Jackson serializes the Instant in the Kotlin version.
+  - elasticsearch.save:
+      name: save
+      records:
+        - index: battery-state
+          id: "{{ input.deviceId }}"
+          source:
+            deviceId: "{{ input.deviceId }}"
+            timestamp: "{{ toMillis(toInstant(input.timestamp)) / 1000 }}"
+            batteryLevel: "{{ input.batteryLevel }}"
+  - map: input.input
+  # The saved documents are not immediately searchable.
+  - delay: 2s
+  # Correlates each saved battery state with the polled one having the same device ID.
+  - innerJoin:
+      using: record.value.deviceId
+      on:
+        steps:
+          - elasticsearch.poll:
+              name: poll
+              index: [ "battery-state*" ]
+              query: { query: { match_all: {} }, sort: [ _score ] }
+              pollDelay: 1s
+              flatten: true
+          - map: input.value
+      having: record.value.deviceId
+  - filterNotNull:
+  - verify: input.first.batteryLevel == input.second.batteryLevel

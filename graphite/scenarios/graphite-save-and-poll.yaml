@@ -1,0 +1,60 @@
+# Declarative version of GraphiteSaveAndPoll.kt: each minion saves a battery level from the CSV file into Graphite,
+# then waits for the same battery level to be polled from Graphite and verifies it.
+qalipsis: 1
+scenario:
+  name: graphite-save-and-poll-yaml
+  minionsCount: 20
+  profile: immediate
+  configuration:
+    graphite.host: { default: localhost, description: Host of the Carbon plaintext receiver of Graphite }
+    graphite.port: { default: "2003", description: Port of the Carbon plaintext receiver of Graphite }
+    graphite.url: { default: "http://localhost:8090/render", description: URL of the render API of Graphite }
+  defaults:
+    graphite:
+      saveConnection: { host: "{{ config('graphite.host') }}", port: "{{ config('graphite.port') }}" }
+      pollConnection: { url: "{{ config('graphite.url') }}" }
+      monitoring: { events: false, meters: true }
+load:
+  # Each row of the CSV file goes to a single minion.
+  - jackson.csvToMap:
+      classpath: battery-levels.csv
+      header:
+        columns:
+          - device_id
+          - timestamp
+          - { name: battery_level, type: integer }
+      singleton: { type: UNICAST }
+  # Graphite generates data points for all the missing granular periods.
+  # So we force the timestamp to yesterday at the same time of day, to avoid having too many of them.
+  - map: >-
+      { 'device_id': input.value.device_id, 'battery_level': input.value.battery_level,
+        'timestamp': toInstant(formatDate(minus(now(), '1d'), 'yyyy-MM-dd') + 'T'
+          + formatDate(toInstant(input.value.timestamp), 'HH:mm:ss') + 'Z') }
+  - graphite.save:
+      records:
+        - path: "device.battery-state.{{ lowercase(input.device_id) }}"
+          value: "{{ input.battery_level }}"
+          timestamp: "{{ input.timestamp }}"
+  - delay: 1s
+  - map: input.input
+  # Correlates each saved battery level with the polled one having the same device ID.
+  - innerJoin:
+      using: record.value.device_id
+      on:
+        steps:
+          - graphite.poll:
+              name: my-poll-step
+              query:
+                targets: [ "device.battery-state.*" ]
+                # By default, Graphite provides only the latest 24 hours.
+                from: -2d
+                noNullPoints: true
+              singleton: { type: BROADCAST, bufferSize: 123, idleTimeout: 20s }
+              pollDelay: 1s
+          - flatMap: input.results
+          - map: >-
+              { 'device_id': uppercase(replace(input.target, 'device.battery-state.', '')),
+                'battery_level': toInt(input.dataPoints[0].value), 'timestamp': input.dataPoints[0].timestamp }
+      having: record.value.device_id
+  - filterNotNull:
+  - verify: input.first.battery_level == input.second.battery_level

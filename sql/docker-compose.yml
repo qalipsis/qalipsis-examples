@@ -14,7 +14,9 @@ services:
     volumes:
       - ./docker-config/oracle/create_tables.sql:/container-entrypoint-initdb.d/iot/create_tables.sql
     healthcheck:
-      test: [ "CMD-SHELL", "echo 'SELECT 1 FROM DUAL;' | sqlplus -s test/test@localhost:1521/iot | grep -q '1'" ]
+      # Healthy once the table is created. The pattern only matches the count: the error messages, such as ORA-12514
+      # while the service IOT is not registered yet, contain digits as well.
+      test: [ "CMD-SHELL", "echo 'SELECT COUNT(*) FROM battery_state;' | sqlplus -s -L test/test@localhost:1521/iot | grep -qE '^[[:space:]]+[0-9]+$$'" ]
       interval: 10s
       timeout: 5s
       retries: 10

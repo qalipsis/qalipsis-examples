@@ -27,6 +27,12 @@ tasks {
         scenarios("hello-world")
     }
 
+    // Declarative version of the scenario, loaded from its YAML file instead of the compiled classes.
+    create("runCampaignForHelloWorldYaml", RunQalipsis::class.java) {
+        scenarios("hello-world-yaml")
+        args("--scenario-file", "scenarios/hello-world.yaml", "--scenario-file-only")
+    }
+
     withType<RunQalipsis> {
         configuration(
             "report.export.console.enabled" to "true",
@@ -36,6 +42,6 @@ tasks {
     }
 
     named("check") {
-        dependsOn("runCampaignForHelloWorld")
+        dependsOn("runCampaignForHelloWorld", "runCampaignForHelloWorldYaml")
     }
 }

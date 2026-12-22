@@ -41,6 +41,12 @@ tasks {
         scenarios("jms-produce-and-consume")
     }
 
+    // Declarative version of the scenario, loaded from its YAML file instead of the compiled classes.
+    create("runCampaignForProduceAndConsumeYaml", RunQalipsis::class.java) {
+        scenarios("jms-produce-and-consume-yaml")
+        args("--scenario-file", "scenarios/jms-produce-and-consume.yaml", "--scenario-file-only")
+    }
+
     withType<RunQalipsis> {
         configuration(
             "report.export.console.enabled" to "true",
@@ -50,7 +56,7 @@ tasks {
     }
 
     named("check") {
-        dependsOn("runCampaignForProduceAndConsume")
+        dependsOn("runCampaignForProduceAndConsume", "runCampaignForProduceAndConsumeYaml")
     }
 }
 

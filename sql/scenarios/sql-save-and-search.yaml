@@ -1,0 +1,53 @@
+# Declarative version of SqlSaveAndSearch.kt: each minion receives a battery state from the CSV file, saves it into
+# Oracle, then searches it by device ID and timestamp and compares the battery levels.
+qalipsis: 1
+scenario:
+  name: sql-save-and-search-yaml
+  minionsCount: 20
+  profile: immediate
+  configuration:
+    sql.oracle.host: { default: localhost, description: Host of Oracle }
+    sql.oracle.port: { type: integer, default: 11521, description: Port of Oracle }
+    sql.oracle.database: { default: IOT, description: Database of Oracle containing the table battery_state }
+    sql.oracle.username: { default: test, description: User to connect to Oracle }
+    sql.oracle.password: { secret: true }
+  defaults:
+    sql:
+      protocol: ORACLE
+      connection:
+        host: "{{ config('sql.oracle.host') }}"
+        port: "{{ config('sql.oracle.port') }}"
+        database: "{{ config('sql.oracle.database') }}"
+        username: "{{ config('sql.oracle.username') }}"
+        password: "{{ secret('sql.oracle.password') }}"
+load:
+  # Each row of the CSV file goes to a single minion.
+  - jackson.csvToMap:
+      classpath: battery-levels.csv
+      header:
+        columns:
+          - device_id
+          - timestamp
+          - { name: battery_level, type: integer }
+      singleton: { type: UNICAST }
+  - map: input.value
+  # The timestamp is saved in seconds since the epoch.
+  - sql.save:
+      name: save-in-oracle
+      table: battery_state
+      columns: [ device_id, event_ts, battery_level ]
+      records:
+        - values:
+            - "{{ input.device_id }}"
+            - "{{ toMillis(toInstant(input.timestamp)) / 1000 }}"
+            - "{{ input.battery_level }}"
+  - map: input.input
+  - sql.search:
+      name: search-in-oracle
+      query: SELECT * from BATTERY_STATE where event_ts = ? AND device_id = ?
+      parameters: [ "{{ toMillis(toInstant(input.timestamp)) / 1000 }}", "{{ input.device_id }}" ]
+      monitoring: { events: false, meters: true }
+  # Oracle returns the numbers as decimals.
+  - verify: >-
+      input.records.size() == 1
+      && input.input.battery_level == toInt(input.records[0].value.battery_level)

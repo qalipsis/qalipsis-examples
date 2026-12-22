@@ -1,0 +1,44 @@
+# Declarative version of TcpEchoScenario.kt: each minion sends a message to a TCP echo server, then sends the echoed
+# response 10 times over the same connection, verifying the connection and response times.
+qalipsis: 1
+scenario:
+  name: tcp-echo-yaml
+  minionsCount: 1000
+  profile: immediate
+  configuration:
+    tcp.host: { default: localhost, description: Host of the TCP echo server }
+    tcp.port: { type: integer, default: 2701, description: Port of the TCP echo server }
+  defaults:
+    netty:
+      tcpConnection:
+        host: "{{ config('tcp.host') }}"
+        port: "{{ config('tcp.port') }}"
+load:
+  - returns:
+      name: generate-message
+      expression: "'Hello World! I\\'m the minion ' + context.minionId"
+  # The connection is kept open for the steps tcpWith and closed by closeTcp.
+  - netty.tcp:
+      name: tcp-connect-and-query
+      connect: { noDelay: true }
+      request: { text: "{{ input }}" }
+      monitoring: { events: true, meters: true }
+      report: { reportErrors: true }
+  - verify:
+      name: verify-tcp-connect-and-query
+      that: >-
+        !isNull(input.meters.timeToSuccessfulConnect)
+        && input.meters.timeToSuccessfulConnect < duration('1s')
+  - map: input.response
+  # Sends back the received bytes, encoded in base64 to keep them unchanged.
+  - netty.tcpWith:
+      name: tcp-request
+      step: tcp-connect-and-query
+      request: { base64: "{{ base64(input) }}" }
+      iterate: { times: 10, period: 100ms }
+  - verify:
+      name: verify-tcp-request
+      that:
+        - "!isNull(input.meters.timeToFirstByte) && input.meters.timeToFirstByte < duration('300ms')"
+        - "!isNull(input.meters.timeToLastByte) && input.meters.timeToLastByte < duration('500ms')"
+  - netty.closeTcp: tcp-connect-and-query

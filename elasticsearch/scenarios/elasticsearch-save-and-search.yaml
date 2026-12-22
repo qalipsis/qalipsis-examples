@@ -1,0 +1,48 @@
+# Declarative version of ElasticsearchSaveAndSearch.kt: each minion saves a battery state from the CSV file into
+# Elasticsearch, then searches it by device ID and timestamp and verifies its battery level.
+qalipsis: 1
+scenario:
+  name: elasticsearch-save-and-search-yaml
+  minionsCount: 10
+  profile: immediate
+  configuration:
+    elasticsearch.url: { default: "http://localhost:9200", description: URL of Elasticsearch }
+  defaults:
+    elasticsearch:
+      client: { hosts: [ "{{ config('elasticsearch.url') }}" ] }
+load:
+  # Each row of the CSV file goes to a single minion.
+  - jackson.csvToMap:
+      classpath: battery-levels.csv
+      header:
+        columns:
+          - deviceId
+          - timestamp
+          - { name: batteryLevel, type: integer }
+      singleton: { type: UNICAST }
+  - map: input.value
+  # The timestamp is saved in seconds since the epoch, as Jackson serializes the Instant in the Kotlin version.
+  - elasticsearch.save:
+      name: save
+      records:
+        - index: battery-state
+          id: "{{ input.deviceId }}"
+          source:
+            deviceId: "{{ input.deviceId }}"
+            timestamp: "{{ toMillis(toInstant(input.timestamp)) / 1000 }}"
+            batteryLevel: "{{ input.batteryLevel }}"
+  # The saved documents are not immediately searchable.
+  - delay: 2s
+  # The input of the search is the output of the save, whose own input is the saved battery state.
+  - elasticsearch.search:
+      name: search
+      index: [ "battery-state*" ]
+      query:
+        query:
+          bool:
+            must:
+              - { match: { deviceId: "{{ input.input.deviceId }}" } }
+              - { term: { timestamp: "{{ toMillis(toInstant(input.input.timestamp)) / 1000 }}" } }
+  - verify:
+      - input.second.results.size() == 1
+      - input.second.results[0].value.batteryLevel == input.first.input.batteryLevel

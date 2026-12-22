@@ -1,41 +1,19 @@
-# Runs all the examples, each in a job of its own. Each example also has its own workflow, which only runs when its
-# directory changes; this one runs when the files shared by all the examples change, or on demand.
+# Runs all the examples on demand, each in a job of its own. Each example also has its own workflow, which runs when
+# the example or the Gradle configuration shared by all the examples changes: this one is not triggered by changes,
+# so that they do not run twice.
 name: Verification of examples
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - 'build.gradle.kts'
-      - 'settings.gradle.kts'
-      - 'gradle.properties'
-      - 'project.version'
-      - 'gradlew'
-      - 'gradle/**'
-      - 'build-config/**'
-      - '.github/workflows/execute-examples.yml'
-      - '.github/workflows/run-example.yml'
-  pull_request:
-    branches:
-      - main
-    paths:
-      - 'build.gradle.kts'
-      - 'settings.gradle.kts'
-      - 'gradle.properties'
-      - 'project.version'
-      - 'gradlew'
-      - 'gradle/**'
-      - 'build-config/**'
-      - '.github/workflows/execute-examples.yml'
-      - '.github/workflows/run-example.yml'
 #  schedule:
 #    - cron: '0 5 * * 7' # At 5:00 UTC on Sunday.
 
 jobs:
   cassandra:
     uses: ./.github/workflows/example-cassandra.yml
+
+  demo-microservice:
+    uses: ./.github/workflows/example-demo-microservice.yml
 
   distributed-system:
     uses: ./.github/workflows/example-distributed-system.yml
@@ -51,6 +29,9 @@ jobs:
 
   influxdb:
     uses: ./.github/workflows/example-influxdb.yml
+
+  jakarta-ee-messaging:
+    uses: ./.github/workflows/example-jakarta-ee-messaging.yml
 
   jms:
     uses: ./.github/workflows/example-jms.yml
@@ -81,6 +62,3 @@ jobs:
 
   sql:
     uses: ./.github/workflows/example-sql.yml
-
-  # Failing on Github: ERROR: for healthy_checker  Container "abaf099899fa" is unhealthy
-  # jakarta-ee-messaging:

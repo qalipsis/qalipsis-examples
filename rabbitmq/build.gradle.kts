@@ -40,6 +40,14 @@ tasks {
         scenarios("rabbitmq-produce-and-consume")
     }
 
+    // Declarative version of the scenario, loaded from its YAML file instead of the compiled classes.
+    create("runCampaignForProduceAndConsumeYaml", RunQalipsis::class.java) {
+        scenarios("rabbitmq-produce-and-consume-yaml")
+        args("--scenario-file", "scenarios/rabbitmq-produce-and-consume.yaml", "--scenario-file-only")
+        // Password of RabbitMQ in the test environment.
+        environment("QALIPSIS_SECRETS_RABBITMQ_PASSWORD", System.getenv("QALIPSIS_SECRETS_RABBITMQ_PASSWORD") ?: "qalipsis")
+    }
+
     withType<RunQalipsis> {
         configuration(
             "report.export.console.enabled" to "true",
@@ -49,7 +57,7 @@ tasks {
     }
 
     named("check") {
-        dependsOn("runCampaignForProduceAndConsume")
+        dependsOn("runCampaignForProduceAndConsume", "runCampaignForProduceAndConsumeYaml")
     }
 }
 

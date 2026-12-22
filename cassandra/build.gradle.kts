@@ -41,8 +41,18 @@ tasks {
         scenarios("cassandra-save-and-poll")
     }
 
+    create("runCampaignForSaveAndPollYaml", RunQalipsis::class.java) {
+        scenarios("cassandra-save-and-poll-yaml")
+        args("--scenario-file", "scenarios/cassandra-save-and-poll.yaml", "--scenario-file-only")
+    }
+
     create("runCampaignForSaveAndSearch", RunQalipsis::class.java) {
         scenarios("cassandra-save-and-search")
+    }
+
+    create("runCampaignForSaveAndSearchYaml", RunQalipsis::class.java) {
+        scenarios("cassandra-save-and-search-yaml")
+        args("--scenario-file", "scenarios/cassandra-save-and-search.yaml", "--scenario-file-only")
     }
 
     withType<RunQalipsis> {
@@ -54,7 +64,12 @@ tasks {
     }
 
     named("check") {
-        dependsOn("runCampaignForSaveAndPoll", "runCampaignForSaveAndSearch")
+        dependsOn(
+            "runCampaignForSaveAndPoll",
+            "runCampaignForSaveAndPollYaml",
+            "runCampaignForSaveAndSearch",
+            "runCampaignForSaveAndSearchYaml"
+        )
     }
 }
 

@@ -1,0 +1,55 @@
+# Declarative version of RedisProduceAndConsume.kt: each minion receives a battery state from the CSV file, adds it to a
+# Redis stream, then waits for the same battery state to be consumed from the stream and compares the battery levels.
+qalipsis: 1
+scenario:
+  name: redis-produce-and-consume-yaml
+  minionsCount: 20
+  profile: immediate
+  configuration:
+    redis.node: { default: localhost:6379, description: Address of the Redis node }
+    redis.database: { type: integer, default: 0, description: Index of the Redis database }
+  defaults:
+    redisLettuce:
+      connection:
+        nodes: [ "{{ config('redis.node') }}" ]
+        database: "{{ config('redis.database') }}"
+        redisConnectionType: SINGLE
+load:
+  # Each row of the CSV file goes to a single minion.
+  - jackson.csvToMap:
+      classpath: battery-levels.csv
+      header:
+        columns:
+          - device_id
+          - timestamp
+          - { name: battery_level, type: integer }
+      singleton: { type: UNICAST }
+  - map: input.value
+  # The fields of a stream entry are texts, the timestamp is sent in seconds since the epoch.
+  - redisLettuce.streamsProduce:
+      records:
+        - key: battery_state_produce_and_consume
+          value:
+            device_id: "{{ input.device_id }}"
+            timestamp: "{{ toString(toMillis(toInstant(input.timestamp)) / 1000) }}"
+            battery_level: "{{ toString(input.battery_level) }}"
+  - map: input.input
+  # Correlates each produced battery state with the consumed one having the same device ID.
+  - innerJoin:
+      using: record.value.device_id
+      on:
+        steps:
+          - redisLettuce.streamsConsume:
+              streamKey: battery_state_produce_and_consume
+              offset: FROM_BEGINNING
+              group: consumer
+              flatten: true
+          - map: >-
+              {
+                "device_id": input.value.device_id,
+                "battery_level": toInt(input.value.battery_level),
+                "timestamp": toInstant(toLong(input.value.timestamp) * 1000)
+              }
+      having: record.value.device_id
+  - filterNotNull:
+  - verify: input.first.battery_level == input.second.battery_level

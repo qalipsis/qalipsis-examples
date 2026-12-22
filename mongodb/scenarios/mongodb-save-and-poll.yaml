@@ -1,0 +1,63 @@
+# Declarative version of MongoDbSaveAndPoll.kt: each minion saves a battery state from the CSV file into MongoDB, then
+# waits for the same battery state to be polled from MongoDB.
+qalipsis: 1
+scenario:
+  name: mongodb-save-and-poll-yaml
+  minionsCount: 20
+  profile: immediate
+  configuration:
+    mongodb.url: { default: "mongodb://localhost:27017", description: Connection string of MongoDB }
+    mongodb.username: { default: admin, description: User of MongoDB }
+    mongodb.password: { secret: true }
+    mongodb.database: { default: iot, description: Database of the battery states }
+  defaults:
+    mongodb:
+      connect:
+        connectionString: "{{ config('mongodb.url') }}"
+        username: "{{ config('mongodb.username') }}"
+        password: "{{ secret('mongodb.password') }}"
+load:
+  # Each row of the CSV file goes to a single minion.
+  - jackson.csvToMap:
+      name: csv to json
+      classpath: battery-levels.csv
+      header:
+        columns:
+          - deviceId
+          - timestamp
+          - { name: batteryLevel, type: integer }
+      singleton: { type: UNICAST }
+  - map: input.value
+  # The timestamp is saved in seconds, as the Kotlin scenario does.
+  - mongodb.save:
+      name: save
+      database: "{{ config('mongodb.database') }}"
+      collection: batteryState
+      records:
+        - document:
+            deviceId: "{{ input.deviceId }}"
+            timestamp: "{{ toMillis(toInstant(input.timestamp)) / 1000 }}"
+            batteryLevel: "{{ input.batteryLevel }}"
+  - map: input.input
+  # Correlates each saved battery state with the polled one having the same device ID.
+  - innerJoin:
+      using: record.value.deviceId
+      on:
+        steps:
+          - mongodb.poll:
+              name: poll
+              database: "{{ config('mongodb.database') }}"
+              collection: batteryState
+              sort: { deviceId: ASC }
+              tieBreaker: deviceId
+              pollDelay: 1s
+              flatten: true
+          - map: >-
+              {
+                'deviceId': input.value.deviceId,
+                'timestamp': toInstant(toLong(input.value.timestamp) * 1000),
+                'batteryLevel': input.value.batteryLevel
+              }
+      having: record.value.deviceId
+  - filterNotNull:
+  - verify: input.first.batteryLevel == input.second.batteryLevel

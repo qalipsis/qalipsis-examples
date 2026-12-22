@@ -41,8 +41,24 @@ tasks {
         scenarios("sql-save-and-poll")
     }
 
+    // Declarative version of the scenario, loaded from its YAML file instead of the compiled classes.
+    create("runCampaignForSaveAndPollYaml", RunQalipsis::class.java) {
+        scenarios("sql-save-and-poll-yaml")
+        args("--scenario-file", "scenarios/sql-save-and-poll.yaml", "--scenario-file-only")
+        // Password of PostgreSQL in the test environment.
+        environment("QALIPSIS_SECRETS_SQL_POSTGRESQL_PASSWORD", System.getenv("QALIPSIS_SECRETS_SQL_POSTGRESQL_PASSWORD") ?: "root")
+    }
+
     create("runCampaignForSaveAndSearch", RunQalipsis::class.java) {
         scenarios("sql-save-and-search")
+    }
+
+    // Declarative version of the scenario, loaded from its YAML file instead of the compiled classes.
+    create("runCampaignForSaveAndSearchYaml", RunQalipsis::class.java) {
+        scenarios("sql-save-and-search-yaml")
+        args("--scenario-file", "scenarios/sql-save-and-search.yaml", "--scenario-file-only")
+        // Password of Oracle in the test environment.
+        environment("QALIPSIS_SECRETS_SQL_ORACLE_PASSWORD", System.getenv("QALIPSIS_SECRETS_SQL_ORACLE_PASSWORD") ?: "test")
     }
 
     withType<RunQalipsis> {
@@ -54,7 +70,12 @@ tasks {
     }
 
     named("check") {
-        dependsOn("runCampaignForSaveAndPoll", "runCampaignForSaveAndSearch")
+        dependsOn(
+            "runCampaignForSaveAndPoll",
+            "runCampaignForSaveAndSearch",
+            "runCampaignForSaveAndPollYaml",
+            "runCampaignForSaveAndSearchYaml"
+        )
     }
 }
 

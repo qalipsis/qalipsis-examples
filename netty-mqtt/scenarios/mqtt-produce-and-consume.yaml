@@ -1,0 +1,47 @@
+# Declarative version of MQTTProduceAndConsume.kt: each minion publishes a battery state from the CSV file to an MQTT
+# topic, then waits for the same battery state to be received by a subscriber and verifies its battery level.
+qalipsis: 1
+scenario:
+  name: mqtt-produce-and-consume-yaml
+  minionsCount: 20
+  profile: immediate
+  configuration:
+    mqtt.host: { default: localhost, description: Host of the MQTT broker }
+    mqtt.port: { type: integer, default: 11883, description: Port of the MQTT broker }
+  defaults:
+    netty:
+      mqttConnection:
+        host: "{{ config('mqtt.host') }}"
+        port: "{{ config('mqtt.port') }}"
+load:
+  # Each row of the CSV file goes to a single minion.
+  - jackson.csvToMap:
+      classpath: battery-levels.csv
+      header:
+        columns:
+          - deviceId
+          - timestamp
+          - { name: batteryLevel, type: integer }
+      singleton: { type: UNICAST }
+  - map: input.value
+  # The battery state is published as JSON.
+  - netty.mqttPublish:
+      clientName: qalipsis-mqtt-client
+      records:
+        - topicName: battery-state
+          value: "{{ input }}"
+  - map: input.input
+  # Correlates each published battery state with the received one having the same device ID.
+  - innerJoin:
+      using: record.value.deviceId
+      on:
+        steps:
+          - netty.mqttSubscribe:
+              clientName: qalipsis-mqtt-client-subscriber
+              topicFilter: battery-state
+              deserialize: json
+          - map: input.value
+          - filterNotNull:
+      having: record.value.deviceId
+  - filterNotNull:
+  - verify: input.second.batteryLevel == input.first.batteryLevel

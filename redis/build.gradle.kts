@@ -41,8 +41,20 @@ tasks {
         scenarios("redis-save-and-poll")
     }
 
+    // Declarative version of the scenario, loaded from its YAML file instead of the compiled classes.
+    create("runCampaignForSaveAndPollYaml", RunQalipsis::class.java) {
+        scenarios("redis-save-and-poll-yaml")
+        args("--scenario-file", "scenarios/redis-save-and-poll.yaml", "--scenario-file-only")
+    }
+
     create("runCampaignForProduceAndConsume", RunQalipsis::class.java) {
         scenarios("redis-produce-and-consume")
+    }
+
+    // Declarative version of the scenario, loaded from its YAML file instead of the compiled classes.
+    create("runCampaignForProduceAndConsumeYaml", RunQalipsis::class.java) {
+        scenarios("redis-produce-and-consume-yaml")
+        args("--scenario-file", "scenarios/redis-produce-and-consume.yaml", "--scenario-file-only")
     }
 
     withType<RunQalipsis> {
@@ -54,7 +66,12 @@ tasks {
     }
 
     named("check") {
-        dependsOn("runCampaignForSaveAndPoll", "runCampaignForProduceAndConsume")
+        dependsOn(
+            "runCampaignForSaveAndPoll",
+            "runCampaignForProduceAndConsume",
+            "runCampaignForSaveAndPollYaml",
+            "runCampaignForProduceAndConsumeYaml"
+        )
     }
 }
 
