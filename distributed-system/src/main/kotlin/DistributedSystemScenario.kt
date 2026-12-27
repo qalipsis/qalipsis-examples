@@ -22,8 +22,8 @@ import io.kotest.assertions.asClue
 import io.kotest.matchers.equality.shouldBeEqualToComparingFields
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import io.qalipsis.api.annotations.Property
 import io.qalipsis.api.annotations.Scenario
+import io.qalipsis.api.annotations.ScenarioParameter
 import io.qalipsis.api.executionprofile.stages
 import io.qalipsis.api.meters.steps.timer
 import io.qalipsis.api.scenario.scenario
@@ -60,10 +60,10 @@ import org.apache.kafka.common.serialization.Serdes
  */
 @Suppress("DuplicatedCode")
 class DistributedSystemScenario(
-    @Property(name = "jdbc.port") private val jdbcPort: Int,
-    @Property(name = "jdbc.database") private val jdbcDatabase: String,
-    @Property(name = "jdbc.username") private val jdbcUsername: String,
-    @Property(name = "jdbc.password") private val jdbcPassword: String,
+    @ScenarioParameter("jdbc.port") private val jdbcPort: Int,
+    @ScenarioParameter("jdbc.database") private val jdbcDatabase: String,
+    @ScenarioParameter("jdbc.username") private val jdbcUsername: String,
+    @ScenarioParameter("jdbc.password") private val jdbcPassword: String,
 ) {
 
     @Scenario(
@@ -72,9 +72,9 @@ class DistributedSystemScenario(
         description = "Scenario to validate the asynchronous exchanges in a distributed system"
     )
     fun myScenario(
-        @Property(name = "http.server.url") serverUrl: String,
-        @Property(name = "http.client.pool.size") poolSize: Int,
-        @Property(name = "kafka.bootstrap") kafkaBootstrap: String,
+        @ScenarioParameter("http.server.url") serverUrl: String,
+        @ScenarioParameter("http.client.pool.size") poolSize: Int,
+        @ScenarioParameter("kafka.bootstrap") kafkaBootstrap: String,
         objectMapper: ObjectMapper,
     ) {
         scenario {
