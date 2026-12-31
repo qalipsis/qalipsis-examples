@@ -26,13 +26,13 @@ description = "JMS demo. Show how to produce and consume"
 
 qalipsis {
     plugins {
-        jms()
         jackson()
     }
 }
 
 dependencies {
-    implementation("org.apache.activemq:activemq-client:5.+")
+    // The JMS plugin with the client libraries of the brokers, relocated under io.qalipsis.plugins.jms.shaded.
+    implementation("io.qalipsis.plugin:qalipsis-plugin-jms-bundle")
     implementation("io.kotest:kotest-assertions-core:5.4.2")
 }
 
