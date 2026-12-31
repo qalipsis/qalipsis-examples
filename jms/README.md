@@ -20,8 +20,9 @@ Execute it with the Gradle task `runCampaignForProduceAndConsumeYaml`, which sta
 
 The task passes the file to QALIPSIS with the option `--scenario-file` (or `-f`), and ignores the scenarios compiled in
 the project with `--scenario-file-only`. You can do the same with any executable of QALIPSIS containing the plugins
-for JMS and Jackson, and the client library of ActiveMQ (`org.apache.activemq:activemq-client`), used by the connection
-provider `activemq`:
+for JMS and Jackson, and the client library of ActiveMQ used by the connection provider `activemq`: either the JMS plugin
+bundling the client libraries (`io.qalipsis.plugin:qalipsis-plugin-jms-bundle`, as this project does), or the JMS plugin
+with `org.apache.activemq:activemq-client`:
 
 ```shell
 java -jar my-qalipsis.jar --autostart --scenario-file scenarios/jms-produce-and-consume.yaml --scenario-file-only

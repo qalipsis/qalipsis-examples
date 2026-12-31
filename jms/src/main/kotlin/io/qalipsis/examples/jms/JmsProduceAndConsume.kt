@@ -36,9 +36,9 @@ import io.qalipsis.plugins.jms.jms
 import io.qalipsis.plugins.jms.producer.JmsMessageType
 import io.qalipsis.plugins.jms.producer.JmsProducerRecord
 import io.qalipsis.plugins.jms.producer.produce
+import io.qalipsis.plugins.jms.shaded.org.apache.activemq.ActiveMQConnectionFactory
+import io.qalipsis.plugins.jms.shaded.org.apache.activemq.command.ActiveMQQueue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import org.apache.activemq.ActiveMQConnectionFactory
-import org.apache.activemq.command.ActiveMQQueue
 
 class JmsProduceAndConsume {
 
